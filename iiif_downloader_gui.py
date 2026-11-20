@@ -234,7 +234,7 @@ class GUI:
         self.thread_downloader: None | threading.Thread = None
 
     def about(self) -> None:
-        txt = "IIIF Downloader v1.0.0\n"
+        txt = "IIIF Downloader v1.1.0\n"
         txt += "Copyright (C) 2026 Claudio Martino\n"
         txt += "github.com/ClaudioMartino/IIIF-Downloader"
         new_window = Toplevel()
@@ -431,6 +431,7 @@ class GUI:
             self.downloader.referer = referer
             self.downloader.num_threads = threads
             self.downloader.width = width  # -w unused: 0; -w without arg: None
+            self.downloader.no_color = True
 
     def run(self) -> None:
         try:

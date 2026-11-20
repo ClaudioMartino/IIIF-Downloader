@@ -283,7 +283,8 @@ class IIIF_Downloader:
                  first_page: int = 1, last_page: int = -1, force: bool = False,
                  use_labels: bool = False, all_images: bool = False,
                  width: int | None = 0, referer: str = "",
-                 num_threads: int = 1, metadata_json: str = "") -> None:
+                 num_threads: int = 1, metadata_json: str = "",
+                 no_color: bool = False) -> None:
         # User defined parameters
         self.json_file: str = json_file  # manifest or collection
         self.maindir: str = maindir
@@ -296,6 +297,9 @@ class IIIF_Downloader:
         self.referer: str = referer
         self.num_threads: int = num_threads
         self.metadata_json: str = metadata_json
+        self.no_color: bool = no_color
+        if os.getenv("NO_COLOR"):  # no-color.org de-facto standard
+            self.no_color = True
 
         # Manifest parameters
         self.version: int = 0
@@ -444,7 +448,8 @@ class IIIF_Downloader:
                     rmtree(err_subdir)
                 os.rename(subdir, err_subdir)
                 logging.error(
-                    "\033[91mSome error with %s\033[0m", self.manifest_label)
+                    self.colored_text("Some error with %s", 91),
+                    self.manifest_label)
 
     def download_single_page(self, cnt: int, subdir: str) -> None:
         """Download one page given its position in the pages list."""
@@ -645,12 +650,12 @@ the files.", subdir_filename)
             # Print the final message and update the counters
             if filesize <= 0:
                 logging.error(
-                    "\033[91mCannot download page n.%s\033[0m",
+                    self.colored_text("Cannot download page n.%s", 91),
                     str(cnt + self.firstpage))
                 self.failed_cnt += 1
             else:
                 logging.info(
-                    "\033[92m%s (%s kB) saved in %s\033[0m", filename,
+                    self.colored_text("%s (%s kB) saved in %s", 92), filename,
                     str(round(filesize / 1000)), subdir)
                 self.total_filesize += filesize
                 self.downloaded_cnt += 1
@@ -1026,6 +1031,13 @@ of the manifest width (%s)", str(img_information_w), str(page.w))
         with open(filename, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=4)
 
+    def colored_text(self, text: str, escape_code: int) -> str:
+        """Color text using ANSI color escape codes (red=91, green=92)."""
+        if self.no_color:
+            return text
+        else:
+            return "\033[" + str(escape_code) + "m" + text + "\033[0m"
+
 
 # Main function
 
@@ -1095,6 +1107,9 @@ manifests, not just the first one")
         "-q", "--quiet", default=logging.INFO, action="store_const",
         dest="logging_level", const=logging.ERROR,
         help="Activate quiet mode and print only error messages")
+    output.add_argument(
+        "--no-color", action="store_true",
+        help="Disable all color in the output")
 
     return parser_
 
@@ -1114,7 +1129,7 @@ if __name__ == "__main__":
         parser_args["m"], parser_args["d"], firstpage, lastpage,
         parser_args["force"], parser_args["use_labels"],
         parser_args["all_images"], parser_args["w"], parser_args["r"],
-        parser_args["t"], parser_args["j"])
+        parser_args["t"], parser_args["j"], parser_args["no_color"])
 
     # Run IIIF Downloader
     downloader.run()

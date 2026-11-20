@@ -47,6 +47,13 @@ class TestIsUrl(Test):
         self.result = iiif_downloader.is_url(url)
 
 
+class TestColoredText(Test):
+    def run(self, text, no_color, code):
+        downloader = iiif_downloader.IIIF_Downloader(
+            "", ".", 1, -1, False, False, False, 0, "", 1, "", no_color)
+        self.result = downloader.colored_text(text, code)
+
+
 class TestReadManifest_GetVersion(Test):
     def run(self, file_name):
         downloader = iiif_downloader.IIIF_Downloader()
@@ -298,6 +305,21 @@ refs = [
 for url, ref in zip(urls, refs):
     test = TestIsUrl(ref)
     test.run_and_check_ref(url)
+
+# Colored text
+logging.info("Colored text tests")
+environment_variables = ["", "0", "1"]  # no-color.org: "present and not an empty string (regardless of its value)"
+no_color_flags = [True, False]
+escape_codes = [91, 92]
+for env in environment_variables:
+    os.environ["NO_COLOR"] = env
+    for no_color in no_color_flags:
+        for code in escape_codes:
+            text = "text_to_color"
+            ref = "text_to_color" if no_color or env != "" else "\033[" + str(code) + "mtext_to_color\033[0m"
+            test = TestColoredText(ref)
+            test.run_and_check_ref(text, no_color, code)
+del os.environ["NO_COLOR"]
 
 # Manifests
 logging.info("Manifests tests")

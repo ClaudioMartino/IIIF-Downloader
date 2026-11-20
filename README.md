@@ -33,6 +33,7 @@ All the images of the document at the highest available size will be downloaded 
 * When 2.0/2.1 canvases contain multiple images, you can use the `--all-images` option to download them all, otherwise only the first image of the canvas will be downloaded. The files will be identified by their position in the canvas (e.g. `p001_01.jpg`).
 * Use the `-v` option to turn on verbose output.
 * Use the `-q` option to activate the quiet mode and print only the error messages.
+* Use the `--no-color` option to disable all color in the output.
 
 All these options can be displayed by running the helper with `-h`.
 
