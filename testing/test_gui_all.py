@@ -103,6 +103,18 @@ class TestGUI_allimages(TestGui):
         self.result = self.gui.downloader.all_images
 
 
+class TestGUI_makezip(TestGui):
+    def run(self, makezip_flag):
+        # Set make zip flag in GUI
+        self.gui.makezip.set(int(makezip_flag))
+
+        # Read GUI values
+        self.gui.read_and_check_values()
+
+        # Read downloader value
+        self.result = self.gui.downloader.make_zip
+
+
 class TestGUI_referer(TestGui):
     def run(self, referer_radio, referer):
         # set referer value in GUI
@@ -189,6 +201,9 @@ for check_button, ref in zip(check_buttons, refs):
     test.run_and_check_ref(check_button)
 
     test = TestGUI_allimages(ref)
+    test.run_and_check_ref(check_button)
+
+    test = TestGUI_makezip(ref)
     test.run_and_check_ref(check_button)
 
 logging.info("GUI referer tests")

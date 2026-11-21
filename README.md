@@ -31,6 +31,7 @@ All the images of the document at the highest available size will be downloaded 
 * With `-j <file>` you can save a .json file containing the metadata of the document.
 * Use the `--use-labels` option to name the files with the manifest labels, instead of a progressive number. Use this option only if all the labels are different, otherwise all the files after the first won't be downloaded (or they will be overwritten if `-f` is set).
 * When 2.0/2.1 canvases contain multiple images, you can use the `--all-images` option to download them all, otherwise only the first image of the canvas will be downloaded. The files will be identified by their position in the canvas (e.g. `p001_01.jpg`).
+* Store the downloaded files in a .zip archive using the `-z` option.
 * Use the `-v` option to turn on verbose output.
 * Use the `-q` option to activate the quiet mode and print only the error messages.
 * Use the `--no-color` option to disable all color in the output.

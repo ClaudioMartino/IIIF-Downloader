@@ -1,6 +1,6 @@
 """Download all images from an IIIF manifest."""
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 import logging
 from re import match, Match
@@ -8,7 +8,7 @@ import argparse
 import json
 import time
 import os
-from shutil import rmtree
+from shutil import rmtree, make_archive
 from urllib.request import urlopen, Request
 from urllib.error import URLError
 from urllib.parse import urlsplit
@@ -286,7 +286,7 @@ class IIIF_Downloader:
                  use_labels: bool = False, all_images: bool = False,
                  width: int | None = 0, referer: str = "",
                  num_threads: int = 1, metadata_json: str = "",
-                 no_color: bool = False) -> None:
+                 no_color: bool = False, make_zip: bool = False) -> None:
         # User defined parameters
         self.json_file: str = json_file  # manifest or collection
         self.maindir: str = maindir
@@ -302,6 +302,7 @@ class IIIF_Downloader:
         self.no_color: bool = no_color
         if os.getenv("NO_COLOR"):  # no-color.org de-facto standard
             self.no_color = True
+        self.make_zip: bool = make_zip
 
         # Manifest parameters
         self.version: int = 0
@@ -449,9 +450,15 @@ class IIIF_Downloader:
                 if os.path.exists(err_subdir):
                     rmtree(err_subdir)
                 os.rename(subdir, err_subdir)
+                subdir = err_subdir
                 logging.error(
                     self.colored_text("Some error with %s", 91),
                     self.manifest_label)
+
+            # Make .zip archive
+            if self.make_zip:
+                make_archive(subdir, "zip", subdir)
+                rmtree(subdir)
 
     def download_single_page(self, cnt: int, subdir: str) -> None:
         """Download one page given its position in the pages list."""
@@ -1090,6 +1097,9 @@ the host")
         "-f", "--force", action="store_true",
         help="Overwrite existing files")
     general.add_argument(
+        "-z", "--zip", action="store_true",
+        help="Store the downloaded files in a .zip archive")
+    general.add_argument(
         "--use-labels", action="store_true",
         help="Name the downloaded files with their labels")
     general.add_argument(
@@ -1136,7 +1146,8 @@ if __name__ == "__main__":
         parser_args["m"], parser_args["d"], firstpage, lastpage,
         parser_args["force"], parser_args["use_labels"],
         parser_args["all_images"], parser_args["w"], parser_args["r"],
-        parser_args["t"], parser_args["j"], parser_args["no_color"])
+        parser_args["t"], parser_args["j"], parser_args["no_color"],
+        parser_args["zip"])
 
     # Run IIIF Downloader
     downloader.run()

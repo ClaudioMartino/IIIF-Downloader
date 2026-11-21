@@ -195,13 +195,22 @@ class GUI:
         cbtn_allimages.grid(
             row=9, column=0, columnspan=2, padx=10, pady=5, sticky="w")
 
+        # Zip archive check button
+        self.makezip = IntVar()
+
+        cbtn_makezip = ttk.Checkbutton(
+            master=frame, variable=self.makezip, onvalue=1, offvalue=0,
+            text="Store the downloaded files in a .zip archive")
+        cbtn_makezip.grid(
+            row=10, column=0, columnspan=2, padx=10, pady=5, sticky="w")
+
         # Log file check button
         self.log = IntVar()
         self.log_file = StringVar(value="iiif_downloader.log")
 
         log_frame = ttk.Frame(master=frame)
         log_frame.grid(
-            row=10, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
+            row=11, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
         self.cbtn_log = ttk.Checkbutton(
             master=log_frame, variable=self.log, onvalue=1, offvalue=0,
             text="Save log file", command=self.enableLogEntry)
@@ -213,12 +222,12 @@ class GUI:
         # Download button
         self.btn_download = ttk.Button(
             master=frame, text="Download document", command=self.run)
-        self.btn_download.grid(row=11, column=0, columnspan=2, padx=0, pady=5)
+        self.btn_download.grid(row=12, column=0, columnspan=2, padx=0, pady=5)
 
         # Progress bar
         progress_bar_frame = ttk.Frame(master=frame)
         progress_bar_frame.grid(
-            row=12, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
+            row=13, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
         self.progress_bar = ttk.Progressbar(
             master=progress_bar_frame, orient="horizontal", mode="determinate")
         self.lbl_progress_bar = ttk.Label(
@@ -341,6 +350,7 @@ class GUI:
         force_value = bool(self.force.get())
         uselabels_value = bool(self.uselabels.get())
         allimages_value = bool(self.allimages.get())
+        makezip_value = bool(self.makezip.get())
 
         referer_radio_value = self.referer_radio.get()
         referer_value = self.referer.get()
@@ -432,6 +442,7 @@ class GUI:
             self.downloader.num_threads = threads
             self.downloader.width = width  # -w unused: 0; -w without arg: None
             self.downloader.no_color = True
+            self.downloader.make_zip = makezip_value
 
     def run(self) -> None:
         try:
