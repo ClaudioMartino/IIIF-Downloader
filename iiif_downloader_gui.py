@@ -234,7 +234,7 @@ class GUI:
         self.thread_downloader: None | threading.Thread = None
 
     def about(self) -> None:
-        txt = "IIIF Downloader v1.1.0\n"
+        txt = "IIIF Downloader " + str(iiif_downloader.__version__) + "\n"
         txt += "Copyright (C) 2026 Claudio Martino\n"
         txt += "github.com/ClaudioMartino/IIIF-Downloader"
         new_window = Toplevel()

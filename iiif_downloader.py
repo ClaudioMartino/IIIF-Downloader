@@ -1,5 +1,7 @@
 """Download all images from an IIIF manifest."""
 
+__version__ = "1.2.0"
+
 import logging
 from re import match, Match
 import argparse
@@ -1094,9 +1096,6 @@ the host")
         "--all-images", action="store_true",
         help="Download all the images related to the same page in 2.0/2.1 \
 manifests, not just the first one")
-    general.add_argument(
-        "-h", "--help", action="help",
-        help="Print this help message and exit")
 
     output = parser_.add_argument_group("Output options")
     output.add_argument(
@@ -1110,6 +1109,14 @@ manifests, not just the first one")
     output.add_argument(
         "--no-color", action="store_true",
         help="Disable all color in the output")
+
+    other = parser_.add_argument_group("Other options")
+    other.add_argument(
+        "-h", "--help", action="help", help="Print this help message and exit")
+    other.add_argument(
+        "-V", "--version", action="version",
+        version="IIIF Downloader " + str(__version__),
+        help="Print the version number and exit")
 
     return parser_
 
