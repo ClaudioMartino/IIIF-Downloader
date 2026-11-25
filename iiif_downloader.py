@@ -1,6 +1,6 @@
 """Download all images from an IIIF manifest."""
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 import logging
 from re import match, Match
@@ -262,7 +262,7 @@ def download_file(uri: str, filepath: str, referer: str) -> int:
 
 def is_url(url: str) -> bool:
     """Check if string is an URL."""
-    return url[:4] == "http"
+    return url[:4].casefold() == "http"
 
 
 # Main classes

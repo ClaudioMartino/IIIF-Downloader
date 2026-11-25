@@ -293,10 +293,12 @@ for name, ref in zip(names, refs):
 logging.info("Is url tests")
 urls = [
     "https://www.wikipedia.org",
+    "HTTPS://www.wikipedia.org",
     "http://www.wikipedia.org",
     "not_an_url",
 ]
 refs = [
+    True,
     True,
     True,
     False
