@@ -168,6 +168,38 @@ class GUI:
         self.btn_custom_referer.pack(side="left")
         ent_referer.pack(fill="x")
 
+        # Retry options
+        retry_frame = ttk.LabelFrame(master=frame, text='Retry options')
+        retry_frame.grid(
+            row=11, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
+
+        self.ret_429 = IntVar()
+        self.ret_timeout = IntVar()
+        self.max_retries = StringVar(value="0")
+
+        lbl_ret_ev = ttk.Label(master=retry_frame, text="Event")
+        ret_ev_frame = ttk.Frame(master=retry_frame)
+        self.cbtn_ret_429 = ttk.Checkbutton(
+            ret_ev_frame, onvalue=1, offvalue=0, text="429 response",
+            variable=self.ret_429, command=self.enableRetrySpinbox)
+        self.cbtn_ret_timeout = ttk.Checkbutton(
+            ret_ev_frame, onvalue=1, offvalue=0, text="Read timeout",
+            variable=self.ret_timeout, command=self.enableRetrySpinbox)
+        lbl_ret_max = ttk.Label(master=retry_frame, text="Max retries")
+        self.box_ret_max = ttk.Spinbox(
+            master=retry_frame, from_=0, to=9999,
+            textvariable=self.max_retries, width=5)
+        self.box_ret_max.configure(state="disabled")
+        vcmd_ret_max = (frame.register(self.validateMaxRetries), "%P")
+        self.box_ret_max.configure(
+           validate="key", validatecommand=vcmd_ret_max)
+        lbl_ret_ev.grid(row=0, column=0, padx=10, pady=5, sticky="w")
+        ret_ev_frame.grid(row=0, column=1, padx=10, pady=5, sticky="w")
+        self.cbtn_ret_429.pack(side="left")
+        self.cbtn_ret_timeout.pack(side="left")
+        lbl_ret_max.grid(row=1, column=0, padx=10, pady=5, sticky="w")
+        self.box_ret_max.grid(row=1, column=1, padx=10, pady=5, sticky="w")
+
         # Overwrite check button
         self.force = IntVar()
 
@@ -210,7 +242,7 @@ class GUI:
 
         log_frame = ttk.Frame(master=frame)
         log_frame.grid(
-            row=11, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
+            row=12, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
         self.cbtn_log = ttk.Checkbutton(
             master=log_frame, variable=self.log, onvalue=1, offvalue=0,
             text="Save log file", command=self.enableLogEntry)
@@ -222,12 +254,12 @@ class GUI:
         # Download button
         self.btn_download = ttk.Button(
             master=frame, text="Download document", command=self.run)
-        self.btn_download.grid(row=12, column=0, columnspan=2, padx=0, pady=5)
+        self.btn_download.grid(row=13, column=0, columnspan=2, padx=0, pady=5)
 
         # Progress bar
         progress_bar_frame = ttk.Frame(master=frame)
         progress_bar_frame.grid(
-            row=13, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
+            row=14, column=0, columnspan=2, padx=10, pady=5, sticky="ew")
         self.progress_bar = ttk.Progressbar(
             master=progress_bar_frame, orient="horizontal", mode="determinate")
         self.lbl_progress_bar = ttk.Label(
@@ -299,9 +331,29 @@ class GUI:
             self.ent_log.configure(state="disabled")
             self.ent_log.update()
 
+    def enableRetrySpinbox(self) -> None:
+        if self.ret_429.get() == 1 or self.ret_timeout.get() == 1:
+            self.box_ret_max.configure(state="normal")
+            self.box_ret_max.update()
+        elif self.ret_429.get() == 0 and self.ret_timeout.get() == 0:
+            self.box_ret_max.configure(state="disabled")
+            self.box_ret_max.update()
+            self.max_retries.set("0")
+
     def validateThreads(self, user_input: str) -> bool:
         if user_input.isdigit():
             if int(user_input) not in range(1, 64+1):
+                return False
+            return True
+        elif user_input == "":
+            # We accept temporarily an emtpy string and check later
+            return True
+        else:
+            return False
+
+    def validateMaxRetries(self, user_input: str) -> bool:
+        if user_input.isdigit():
+            if int(user_input) < 0:
                 return False
             return True
         elif user_input == "":
@@ -360,6 +412,10 @@ class GUI:
 
         threads_value = self.threads.get()
 
+        max_retries_value = self.max_retries.get()
+        ret_429_value = bool(self.ret_429.get())
+        ret_timeout_value = bool(self.ret_timeout.get())
+
         log_value = bool(self.log.get())
         log_file_value = self.log_file.get()
 
@@ -399,6 +455,12 @@ class GUI:
             raise Exception('Please enter a thread number.')
         else:
             threads = int(threads_value)
+
+        max_retries = 0
+        if max_retries_value == "":
+            raise Exception('Please enter a max retries number.')
+        else:
+            max_retries = int(max_retries_value)
 
         referer = ""
         if referer_radio_value == "custom":
@@ -443,6 +505,8 @@ class GUI:
             self.downloader.width = width  # -w unused: 0; -w without arg: None
             self.downloader.no_color = True
             self.downloader.make_zip = makezip_value
+            self.downloader.retry_options = iiif_downloader.Retry_Options(
+                max_retries, ret_429_value, ret_timeout_value)
 
     def run(self) -> None:
         try:

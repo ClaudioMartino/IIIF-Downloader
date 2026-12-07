@@ -9,6 +9,11 @@ import logging
 import argparse
 
 
+class TestRetryOptionsInit(Test):
+    def run(self, max_retries, retry_on_429, retry_on_read_timeout):
+        retry_options = iiif_downloader.Retry_Options(max_retries, retry_on_429, retry_on_read_timeout)
+
+
 class TestGetPages(Test):
     def run(self, pages_string):
         self.result = iiif_downloader.get_pages(pages_string)
@@ -143,6 +148,15 @@ default_downloader.pages.append(default_page)
 assert len(default_downloader.pages) == 1
 default_downloader = iiif_downloader.IIIF_Downloader()
 assert len(default_downloader.pages) == 0
+
+# Retry options initialization (exceptions)
+logging.info("Retry options initialization tests")
+err_max_retries = [-1, 0, 0, 0, 5]
+err_retry_on_429 =     [True, True,  False, True, False]
+err_retry_on_timeout = [True, False, True,  True, False]
+test = TestRetryOptionsInit("no-ref")
+for mr, r429, rtimeout in zip(err_max_retries, err_retry_on_429, err_retry_on_timeout):
+    test.run_and_check_exception(mr, r429, rtimeout)
 
 # Page range
 logging.info("Page range tests")

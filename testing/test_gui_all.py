@@ -67,6 +67,38 @@ class TestGUI_pages(TestGui):
         self.result = [self.gui.downloader.firstpage, self.gui.downloader.lastpage]
 
 
+class TestGUI_ret429(TestGui):
+    def run(self, ret_429_flag):
+        # Set retry 429 flag in GUI
+        if ret_429_flag:
+            self.gui.max_retries.set("99")
+        self.gui.ret_429.set(int(ret_429_flag))
+
+        # Read GUI values
+        self.gui.read_and_check_values()
+
+        # Read downloader value
+        self.result = self.gui.downloader.retry_options.retry_on_429
+        if ret_429_flag:
+            self.gui.max_retries.set("")
+
+
+class TestGUI_rettimeout(TestGui):
+    def run(self, ret_timeout_flag):
+        # Set timeout flag in GUI
+        if ret_timeout_flag:
+            self.gui.max_retries.set("99")
+        self.gui.ret_timeout.set(int(ret_timeout_flag))
+
+        # Read GUI values
+        self.gui.read_and_check_values()
+
+        # Read downloader value
+        self.result = self.gui.downloader.retry_options.retry_on_read_timeout
+        if ret_timeout_flag:
+            self.gui.max_retries.set("99")
+
+
 class TestGUI_force(TestGui):
     def run(self, force_flag):
         # Set force flag in GUI
@@ -194,6 +226,12 @@ logging.info("GUI check buttons tests")
 check_buttons = [True, False]
 refs = check_buttons
 for check_button, ref in zip(check_buttons, refs):
+    test = TestGUI_ret429(ref)
+    test.run_and_check_ref(check_button)
+
+    test = TestGUI_rettimeout(ref)
+    test.run_and_check_ref(check_button)
+
     test = TestGUI_force(ref)
     test.run_and_check_ref(check_button)
 

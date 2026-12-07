@@ -1,6 +1,6 @@
 """Download all images from an IIIF manifest."""
 
-__version__ = "1.3.1"
+__version__ = "1.4.0"
 
 import logging
 from re import match, Match
@@ -10,16 +10,50 @@ import time
 import os
 from shutil import rmtree, make_archive
 from urllib.request import urlopen, Request
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from http.client import HTTPResponse
 from typing import List, Dict, Any
 from ssl import create_default_context, CERT_NONE
 from concurrent.futures import ThreadPoolExecutor
+from random import randint
 
 issue_str = "\nPLEASE submit a bug report to \
 https://github.com/ClaudioMartino/IIIF-Downloader/issues \
 and include the manifest"
+
+
+# Support classes
+
+class Retry_Options:
+    """A class containing the retry options set by the user."""
+    def __init__(self, max_retries: int = 0, retry_on_429: bool = False,
+                 retry_on_read_timeout: bool = False) -> None:
+        if max_retries < 0:
+            raise Exception(
+                "Invalid number of max retries (" + str(max_retries) + ")")
+        if max_retries == 0 and (retry_on_429 or retry_on_read_timeout):
+            raise Exception(
+                "You cannot retry the downloads with 0 max retries")
+        if max_retries > 0 and not (retry_on_429 or retry_on_read_timeout):
+            raise Exception(
+                "With --max-retries " + str(max_retries) +
+                " use --retry-on-429 or --retry-on-timeout")
+        self.max_retries: int = max_retries
+        self.retry_on_429: bool = retry_on_429
+        self.retry_on_read_timeout: bool = retry_on_read_timeout
+        self.time_slot: int = 10
+
+
+class Page:
+    """A class containing the features of one page."""
+    def __init__(self) -> None:
+        self.label: str = "NA"
+        self.id: List[str] = []
+        self.ext: List[str] = []
+        self.w: int | None = None
+        self.h: int | None = None
+        self.service_id: List[str | None] = []
 
 
 # Support functions
@@ -176,8 +210,9 @@ def print_statistics(downloaded_cnt: int, skipped_cnt: int, failed_cnt: int,
     logging.info("-------------")
 
 
-def open_url(url: str, referer: str = "",
-             timeout: int = 30) -> HTTPResponse | None:
+def open_url(url: str, referer: str = "", read_timeout: int = 30,
+             retry_options: Retry_Options = Retry_Options()
+             ) -> HTTPResponse | None:
     """Open the given URL and return the response."""
     # Create URL request
     headers = {}
@@ -196,40 +231,76 @@ Edg/138.0.0.0"
     ctx = create_default_context()
 
     # Open the URL
-    try:
-        response = urlopen(url_req, timeout=timeout, context=ctx)
-        if isinstance(response, HTTPResponse):
-            return response
-        else:
-            logging.warning("Cannot return HTTPResponse object from %s", url)
-    except Exception as e1:
-        logging.warning("Exception: %s", str(e1))
+    max_attempts = 1 + retry_options.max_retries
+    for attempt in range(1, max_attempts + 1):
+        retry = False
+        try:
+            response = urlopen(url_req, timeout=read_timeout, context=ctx)
+            if isinstance(response, HTTPResponse):
+                return response
+            else:
+                logging.warning(
+                    "Cannot return HTTPResponse object from %s", url)
+        except Exception as e1:
+            logging.warning("Exception: %s", str(e1))
+            # Check for HTTPError (subclass of URLError) and TimeoutError
+            if isinstance(e1, URLError):
+                # If the SSL certificate verification fails, try disabling it
+                if "CERTIFICATE_VERIFY_FAILED" in str(e1.reason):
+                    logging.debug("Disabling SSL certificate verification")
+                    ctx.check_hostname = False
+                    ctx.verify_mode = CERT_NONE
+                    try:
+                        response = urlopen(
+                            url_req, timeout=read_timeout, context=ctx)
+                        if isinstance(response, HTTPResponse):
+                            return response
+                        else:
+                            logging.warning(
+                                "Cannot return HTTPResponse object from %s",
+                                url)
+                    except Exception as e2:
+                        logging.warning("Exception: %s", str(e2))
+                        if isinstance(e2, HTTPError):
+                            if retry_options.retry_on_429 and e2.code == 429:
+                                retry = True
+                        elif isinstance(e2, TimeoutError):
+                            if retry_options.retry_on_read_timeout:
+                                retry = True
+                if isinstance(e1, HTTPError):
+                    if retry_options.retry_on_429 and e1.code == 429:
+                        retry = True
+            elif isinstance(e1, TimeoutError):
+                if retry_options.retry_on_read_timeout:
+                    retry = True
 
-        # If the SSL certificate verification fails, try disabling it
-        if isinstance(e1, URLError):
-            if "CERTIFICATE_VERIFY_FAILED" in str(e1.reason):
-                logging.debug("Disabling SSL certificate verification")
-                ctx.check_hostname = False
-                ctx.verify_mode = CERT_NONE
-                try:
-                    response = urlopen(url_req, timeout=timeout, context=ctx)
-                    if isinstance(response, HTTPResponse):
-                        return response
-                    else:
-                        logging.warning(
-                            "Cannot return HTTPResponse object from %s", url)
-                except Exception as e2:
-                    logging.warning("Exception: %s", str(e2))
+        # Break out of the retry loop to return None
+        if not retry or attempt == max_attempts:
+            break
+
+        # Retry with binary exponential backoff (similar to CSMA/CA's DCF with
+        # no DIFS, contention window shifted by 1, i.e. [1, 2^k] instead of
+        # [0, 2^k - 1], CWmin = 4 and CWmax = 2^(max_retries + 1))
+        contention_window = randint(1, pow(2, attempt + 1))
+        sleep_time = retry_options.time_slot * contention_window
+        logging.warning(
+            "Retry %s after %i s (%i of %i)", url, sleep_time, attempt,
+            retry_options.max_retries)
+        time.sleep(sleep_time)
+
+    # Return None on fail
     return None
 
 
-def download_file(uri: str, filepath: str, referer: str) -> int:
+def download_file(uri: str, filepath: str, referer: str,
+                  retry_options: Retry_Options = Retry_Options()) -> int:
     """Open a connection to a remote file and save it locally."""
     uri = sanitize_uri(uri)
     logging.debug("Downloading %s...", uri)
 
     # Open connection to remote file
-    res = open_url(uri, referer)
+    read_timeout = 30
+    res = open_url(uri, referer, read_timeout, retry_options)
     if res is None:
         return -1
     else:
@@ -265,18 +336,7 @@ def is_url(url: str) -> bool:
     return url[:4].casefold() == "http"
 
 
-# Main classes
-
-class Page:
-    """A class containing the features of one page."""
-    def __init__(self) -> None:
-        self.label: str = "NA"
-        self.id: List[str] = []
-        self.ext: List[str] = []
-        self.w: int | None = None
-        self.h: int | None = None
-        self.service_id: List[str | None] = []
-
+# Main class
 
 class IIIF_Downloader:
     """A class containing the downloader features: the manifest parameters,
@@ -286,7 +346,8 @@ class IIIF_Downloader:
                  use_labels: bool = False, all_images: bool = False,
                  width: int | None = 0, referer: str = "",
                  num_threads: int = 1, metadata_json: str = "",
-                 no_color: bool = False, make_zip: bool = False) -> None:
+                 no_color: bool = False, make_zip: bool = False,
+                 retry_options: Retry_Options = Retry_Options()) -> None:
         # User defined parameters
         self.json_file: str = json_file  # manifest or collection
         self.maindir: str = maindir
@@ -303,6 +364,7 @@ class IIIF_Downloader:
         if os.getenv("NO_COLOR"):  # no-color.org de-facto standard
             self.no_color = True
         self.make_zip: bool = make_zip
+        self.retry_options: Retry_Options = retry_options
 
         # Manifest parameters
         self.version: int = 0
@@ -539,7 +601,8 @@ the files.", subdir_filename)
                 if self.uri_base_serv_id_full:
                     img_uri = get_default_img_uri(service_id, "full", ext)
                     filesize = download_file(
-                        img_uri, subdir_filename, self.referer)
+                        img_uri, subdir_filename, self.referer,
+                        self.retry_options)
                     if filesize <= 0:
                         logging.debug("Cannot download %s", img_uri)
                         if self.downloaded_cnt == 0:
@@ -549,7 +612,8 @@ the files.", subdir_filename)
                 if self.uri_base_serv_id_max and filesize <= 0:
                     img_uri = get_default_img_uri(service_id, "max", ext)
                     filesize = download_file(
-                        img_uri, subdir_filename, self.referer)
+                        img_uri, subdir_filename, self.referer,
+                        self.retry_options)
                     if filesize <= 0:
                         logging.debug("Cannot download %s", img_uri)
                         if self.downloaded_cnt == 0:
@@ -564,7 +628,8 @@ the files.", subdir_filename)
                     img_uri = get_default_img_uri(
                         service_id, str(page.w) + ",", ext)
                     filesize = download_file(
-                        img_uri, subdir_filename, self.referer)
+                        img_uri, subdir_filename, self.referer,
+                        self.retry_options)
                     if filesize <= 0:
                         logging.debug("Cannot download %s", img_uri)
                         if self.downloaded_cnt == 0:
@@ -572,7 +637,8 @@ the files.", subdir_filename)
 
             # 2. Image ID as it is
             if self.uri_img_id and filesize <= 0:
-                filesize = download_file(i, subdir_filename, self.referer)
+                filesize = download_file(
+                    i, subdir_filename, self.referer, self.retry_options)
                 if filesize <= 0:
                     logging.debug("Cannot download %s", i)
                     if self.downloaded_cnt == 0:
@@ -590,7 +656,8 @@ the files.", subdir_filename)
                     if self.uri_base_b_img_id_full and filesize <= 0:
                         img_uri = get_default_img_uri(id_base, "full", ext)
                         filesize = download_file(
-                            img_uri, subdir_filename, self.referer)
+                            img_uri, subdir_filename, self.referer,
+                            self.retry_options)
                         if filesize <= 0:
                             logging.debug("Cannot download %s", img_uri)
                             if self.downloaded_cnt == 0:
@@ -600,7 +667,8 @@ the files.", subdir_filename)
                     if self.uri_base_b_img_id_max and filesize <= 0:
                         img_uri = get_default_img_uri(id_base, "max", ext)
                         filesize = download_file(
-                            img_uri, subdir_filename, self.referer)
+                            img_uri, subdir_filename, self.referer,
+                            self.retry_options)
                         if filesize <= 0:
                             logging.debug("Cannot download %s", img_uri)
                             if self.downloaded_cnt == 0:
@@ -616,7 +684,8 @@ the files.", subdir_filename)
                         img_uri = get_default_img_uri(
                             id_base, str(page.w) + ",", ext)
                         filesize = download_file(
-                            img_uri, subdir_filename, self.referer)
+                            img_uri, subdir_filename, self.referer,
+                            self.retry_options)
                         if filesize <= 0:
                             logging.debug("Cannot download %s", img_uri)
                             if self.downloaded_cnt == 0:
@@ -630,7 +699,8 @@ the files.", subdir_filename)
                 if self.uri_base_img_id_full and filesize <= 0:
                     img_uri = get_default_img_uri(i, "full", ext)
                     filesize = download_file(
-                        img_uri, subdir_filename, self.referer)
+                        img_uri, subdir_filename, self.referer,
+                        self.retry_options)
                     if filesize <= 0:
                         logging.debug("Cannot download %s", img_uri)
                         if self.downloaded_cnt == 0:
@@ -640,7 +710,8 @@ the files.", subdir_filename)
                 if self.uri_base_img_id_max and filesize <= 0:
                     img_uri = get_default_img_uri(i, "max", ext)
                     filesize = download_file(
-                        img_uri, subdir_filename, self.referer)
+                        img_uri, subdir_filename, self.referer,
+                        self.retry_options)
                     if filesize <= 0:
                         logging.debug("Cannot download %s", img_uri)
                         if self.downloaded_cnt == 0:
@@ -650,7 +721,8 @@ the files.", subdir_filename)
                 if filesize <= 0:
                     img_uri = get_default_img_uri(i, str(page.w) + ",", ext)
                     filesize = download_file(
-                        img_uri, subdir_filename, self.referer)
+                        img_uri, subdir_filename, self.referer,
+                        self.retry_options)
                     if filesize <= 0:
                         logging.debug("Cannot download %s", img_uri)
                         if self.downloaded_cnt == 0:
@@ -1107,6 +1179,17 @@ the host")
         help="Download all the images related to the same page in 2.0/2.1 \
 manifests, not just the first one")
 
+    retry = parser_.add_argument_group("Retry options")
+    retry.add_argument(
+        "--max-retries", metavar="<num>", default=0, type=int,
+        help="Maximum number of retries after the first attempt")
+    retry.add_argument(
+        "--retry-on-429", action="store_true",
+        help="Retry on HTTP status code 429 (Too Many Requests)")
+    retry.add_argument(
+        "--retry-on-timeout", action="store_true",
+        help="Retry on HTTP connection read timeout")
+
     output = parser_.add_argument_group("Output options")
     output.add_argument(
         "-v", "--verbose", default=logging.INFO, action="store_const",
@@ -1147,7 +1230,9 @@ if __name__ == "__main__":
         parser_args["force"], parser_args["use_labels"],
         parser_args["all_images"], parser_args["w"], parser_args["r"],
         parser_args["t"], parser_args["j"], parser_args["no_color"],
-        parser_args["zip"])
+        parser_args["zip"], Retry_Options(
+            parser_args["max_retries"], parser_args["retry_on_429"],
+            parser_args["retry_on_timeout"]))
 
     # Run IIIF Downloader
     downloader.run()
