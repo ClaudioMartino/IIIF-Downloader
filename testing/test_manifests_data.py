@@ -75,6 +75,8 @@ ver_dict = {
             { "tot" : 162, "na": 0 },
             { "tot" : 138, "na": 0, "referer": "https://antenati.cultura.gov.it/" },
             { "tot" : 395, "na": 0 },
+            { "tot" : 3,   "na": 0 },
+            { "tot" : 272, "na": 0 },
          ]
     },
 
@@ -112,6 +114,7 @@ ver_dict = {
             { "tot" : 601, "na": 0 },
             { "tot" : 1,   "na": 0 },
             { "tot" : 1,   "na": 0 },
+            { "tot" : 272, "na": 0 },
         ]
     }
 }

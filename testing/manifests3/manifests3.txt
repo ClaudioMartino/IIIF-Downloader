@@ -28,3 +28,4 @@ https://manifests.collections.yale.edu/yuag/obj/69
 https://collections.library.yale.edu/manifests/16144050
 https://iiif.library.ucla.edu/ark%3A%2F21198%2Fz1087zv3/manifest
 https://iiif.micr.io/tEPzT/manifest
+https://digi.ub.uni-heidelberg.de/diglit/iiif3/ackermann1804a/manifest
