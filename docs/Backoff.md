@@ -20,3 +20,5 @@ The results in terms of percentage of downloaded pages reflect this, as can be s
 
 ![Performance when time slot = 5 s](backoff_5s.svg)
 
+> [!NOTE]
+> You can use [this script](/tools/plot_backoff.py) to draw the bar plots ([matplotlib](https://matplotlib.org) is needed).
