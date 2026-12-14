@@ -37,7 +37,7 @@ All the images of the document at the highest available size will be downloaded 
 * Use the `-q` option to activate the quiet mode and print only the error messages.
 * Use the `--no-color` option to disable all color in the output.
 
-All these options can be displayed by running the helper with `-h`.
+All these options can be displayed by running the helper with `-h`, or by viewing the man page with `man docs/iiif_downloader.1`.
 
 ## Graphical user interface
 

@@ -1,0 +1,92 @@
+.TH IIIF_DOWNLOADER.PY "1" "2026\-12\-14" "IIIF Downloader 1.4.0" "General Commands Manual"
+.SH NAME
+iiif_downloader.py \- The lightweight Python 3 downloader for IIIF documents
+.SH SYNOPSIS
+.B iiif_downloader.py
+-m <file> [-d <path>] [-p <first>-<last>] [-w [<width>]] [-r <referer>] [-t <threads>] [-j <file>] [-f] [-z] [--use-labels] [--all-images] [--max-retries <num>] [--retry-on-429] [--retry-on-timeout] [-v] [-q] [--no-color] [-h] [-V]
+
+.SH GENERAL OPTIONS
+.TP
+\fB\-m\fR \fI\,<file>\/\fR
+Manifest or collection of manifests (local file or url)
+
+.TP
+\fB\-d\fR \fI\,<path>\/\fR
+Output directory
+
+.TP
+\fB\-p\fR \fI\,<first>\-<last>\/\fR
+Range of pages to download
+
+.TP
+\fB\-w\fR \fI\,[<width>]\/\fR
+Width of the images; without argument for the width defined in the host
+
+.TP
+\fB\-r\fR \fI\,<referer>\/\fR
+Referer of the HTTP requests header
+
+.TP
+\fB\-t\fR \fI\,<threads>\/\fR
+Number of threads
+
+.TP
+\fB\-j\fR \fI\,<file>\/\fR
+Export the document metadata in a .json file
+
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+Overwrite existing files
+
+.TP
+\fB\-z\fR, \fB\-\-zip\fR
+Store the downloaded files in a .zip archive
+
+.TP
+\fB\-\-use\-labels\fR
+Name the downloaded files with their labels
+
+.TP
+\fB\-\-all\-images\fR
+Download all the images related to the same page in 2.0/2.1 manifests, not just the first one
+
+.SH RETRY OPTIONS
+.TP
+\fB\-\-max\-retries\fR \fI\,<num>\/\fR
+Maximum number of retries after the first attempt
+
+.TP
+\fB\-\-retry\-on\-429\fR
+Retry on HTTP status code 429 (Too Many Requests)
+
+.TP
+\fB\-\-retry\-on\-timeout\fR
+Retry on HTTP connection read timeout
+
+.SH OUTPUT OPTIONS
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Print more information about what is happening
+
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Activate quiet mode and print only error messages
+
+.TP
+\fB\-\-no\-color\fR
+Disable all color in the output
+
+.SH OTHER OPTIONS
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print the version number and exit
+
+.SH AUTHOR
+.nf
+Claudio Martino
+.fi
+
+.SH DISTRIBUTION
+The latest version of IIIF Downloader may be downloaded from
+.UR https://github.com/ClaudioMartino/IIIF\-Downloader
+.UE
